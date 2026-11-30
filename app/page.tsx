@@ -537,6 +537,48 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
     { id: 'signout', group: 'Settings', label: 'Switch user', icon: <SwitchUserIcon />, run: onSignOut },
   ];
 
+  // Your upcoming bookings, shown under both the calendar and the All bookings page.
+  const myBookingsPanel = (
+    <div className="panel">
+      <h2>My upcoming bookings</h2>
+      {upcomingMine.length === 0 ? (
+        <div className="empty">
+          <CalendarClock />
+          You have no upcoming bookings. Use New booking to book a room.
+        </div>
+      ) : (
+        <div className="mybk-list">
+          {upcomingMine.map((b) => {
+            const s = new Date(b.startTime);
+            const e = new Date(b.endTime);
+            return (
+              <div key={b.id} className="mybk-row">
+                <div className="info">
+                  <div className="t">{b.title}</div>
+                  <div className="s">
+                    {b.roomName} — {fmtDateLong(s)}, {fmtTime(s)}–{fmtTime(e)}
+                    {b.attendees.length > 0 &&
+                      ` · ${b.attendees.length} guest${b.attendees.length === 1 ? '' : 's'}`}
+                  </div>
+                </div>
+                <div className="mybk-actions">
+                  <button className="btn" onClick={() => openEdit(b)}>
+                    <Pencil />
+                    Edit
+                  </button>
+                  <button className="btn btn-danger" onClick={() => cancelBooking(b)}>
+                    <Trash2 />
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
       <div className="topbar">
@@ -742,45 +784,7 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
           </div>
         </div>
 
-        {/* My bookings */}
-        <div className="panel">
-          <h2>My upcoming bookings</h2>
-          {upcomingMine.length === 0 ? (
-            <div className="empty">
-              <CalendarClock />
-              You have no upcoming bookings. Click a time slot above to book a room.
-            </div>
-          ) : (
-            <div className="mybk-list">
-              {upcomingMine.map((b) => {
-                const s = new Date(b.startTime);
-                const e = new Date(b.endTime);
-                return (
-                  <div key={b.id} className="mybk-row">
-                    <div className="info">
-                      <div className="t">{b.title}</div>
-                      <div className="s">
-                        {b.roomName} — {fmtDateLong(s)}, {fmtTime(s)}–{fmtTime(e)}
-                        {b.attendees.length > 0 &&
-                          ` · ${b.attendees.length} guest${b.attendees.length === 1 ? '' : 's'}`}
-                      </div>
-                    </div>
-                    <div className="mybk-actions">
-                      <button className="btn" onClick={() => openEdit(b)}>
-                        <Pencil />
-                        Edit
-                      </button>
-                      <button className="btn btn-danger" onClick={() => cancelBooking(b)}>
-                        <Trash2 />
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        {myBookingsPanel}
           </>
         ) : (
           <AllBookings
@@ -794,6 +798,7 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
             setMode={setAllMode}
           />
         )}
+        {view === 'all' && myBookingsPanel}
       </div>
 
       {form && (
