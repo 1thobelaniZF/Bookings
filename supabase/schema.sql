@@ -53,6 +53,15 @@ BEGIN
   END IF;
 END $$;
 
+-- Staff directory: who can sign in by picking their name, and who can be invited
+-- to a booking. Names and emails only. Load the actual staff with a separate,
+-- private SQL file (never commit staff details to this public repository).
+CREATE TABLE IF NOT EXISTS staff (
+  id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name   TEXT NOT NULL,
+  email  TEXT NOT NULL UNIQUE
+);
+
 -- Seed the rooms once.
 INSERT INTO rooms (name, capacity, amenities)
 SELECT * FROM (VALUES

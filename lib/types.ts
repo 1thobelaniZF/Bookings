@@ -5,6 +5,12 @@ export interface Room {
   amenities: string; // comma-separated, e.g. "Projector, Whiteboard, VC"
 }
 
+// A member of staff from the directory (sign-in and attendee picker).
+export interface StaffMember {
+  name: string;
+  email: string;
+}
+
 export interface Booking {
   id: number;
   roomId: number;

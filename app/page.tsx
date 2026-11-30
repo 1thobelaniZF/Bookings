@@ -22,7 +22,7 @@ import {
   Moon,
 } from 'lucide-react';
 import { ALLOWED_EMAIL_DOMAIN, isAllowedEmail } from '@/lib/email';
-import type { BookingWithRoom, Room } from '@/lib/types';
+import type { BookingWithRoom, Room, StaffMember } from '@/lib/types';
 
 // Deterministic, refined colour per room — used across the calendar, dashboard,
 // and room chips so each room is recognisable at a glance.
@@ -172,6 +172,19 @@ function IdentityGate({ onSubmit }: { onSubmit: (id: Identity) => void }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [err, setErr] = useState('');
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [manual, setManual] = useState(false);
+  const [query, setQuery] = useState('');
+
+  // Staff pick their own name; typing details is the fallback for anyone not listed.
+  useEffect(() => {
+    fetch('/api/staff')
+      .then((r) => r.json())
+      .then((d) => setStaff(d.staff ?? []))
+      .catch(() => {
+        /* no list: manual entry still works */
+      });
+  }, []);
 
   const submit = () => {
     if (!name.trim()) return setErr('Please enter your name.');
@@ -179,37 +192,83 @@ function IdentityGate({ onSubmit }: { onSubmit: (id: Identity) => void }) {
     onSubmit({ name: name.trim(), email: email.trim() });
   };
 
+  const q = query.trim().toLowerCase();
+  const shown = staff.filter((s) => !q || s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q));
+  const picking = staff.length > 0 && !manual;
+
   return (
     <div className="gate">
       <div className="gate-card">
         <h1>Room Booking</h1>
-        <p>Tell us who you are so we can attach your bookings to you.</p>
-        <div className="form-grid">
-          <label className="field">
-            Your name
-            <input
-              type="text"
-              value={name}
-              placeholder="Jane Doe"
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && submit()}
-            />
-          </label>
-          <label className="field">
-            Work email
-            <input
-              type="email"
-              value={email}
-              placeholder={`jane@${ALLOWED_EMAIL_DOMAIN}`}
-              onChange={(e) => setEmail(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && submit()}
-            />
-          </label>
-          {err && <div className="form-error">{err}</div>}
-          <button className="btn btn-primary" onClick={submit}>
-            Continue
-          </button>
-        </div>
+        {picking ? (
+          <>
+            <p>Who are you? Pick your name to continue.</p>
+            <div className="form-grid">
+              <input
+                type="text"
+                autoFocus
+                value={query}
+                placeholder="Search your name"
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <div className="staff-list gate-list">
+                {shown.map((m) => (
+                  <button
+                    key={m.email}
+                    type="button"
+                    className="staff-row"
+                    onClick={() => onSubmit({ name: m.name, email: m.email })}
+                  >
+                    <span className="avatar sm">{initials(m.name)}</span>
+                    <span className="staff-who">
+                      <span className="staff-name">{m.name}</span>
+                      <span className="staff-email">{m.email}</span>
+                    </span>
+                  </button>
+                ))}
+                {shown.length === 0 && <div className="staff-empty">No one matches “{query}”</div>}
+              </div>
+              <button type="button" className="btn btn-ghost" onClick={() => setManual(true)}>
+                Not on the list? Enter your details
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p>Tell us who you are so we can attach your bookings to you.</p>
+            <div className="form-grid">
+              <label className="field">
+                Your name
+                <input
+                  type="text"
+                  value={name}
+                  placeholder="Jane Doe"
+                  onChange={(e) => setName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && submit()}
+                />
+              </label>
+              <label className="field">
+                Work email
+                <input
+                  type="email"
+                  value={email}
+                  placeholder={`jane@${ALLOWED_EMAIL_DOMAIN}`}
+                  onChange={(e) => setEmail(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && submit()}
+                />
+              </label>
+              {err && <div className="form-error">{err}</div>}
+              <button className="btn btn-primary" onClick={submit}>
+                Continue
+              </button>
+              {staff.length > 0 && (
+                <button type="button" className="btn btn-ghost" onClick={() => setManual(false)}>
+                  Back to the staff list
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -228,7 +287,7 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
   const [cmdOpen, setCmdOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [isAdmin, setIsAdmin] = useState(false);
-  const [staff, setStaff] = useState<string[]>([]);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
   const [form, setForm] = useState<FormState | null>(null);
   const [toast, setToast] = useState<{ msg: string; kind: 'ok' | 'err' } | null>(null);
 
@@ -1378,7 +1437,7 @@ function BookingModal({
 }: {
   form: FormState;
   rooms: Room[];
-  staff: string[];
+  staff: StaffMember[];
   organizerEmail: string;
   isEdit: boolean;
   onClose: () => void;
@@ -1388,15 +1447,21 @@ function BookingModal({
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
   const [externalInput, setExternalInput] = useState('');
+  const [staffQuery, setStaffQuery] = useState('');
 
   const selectedRoom = rooms.find((r) => r.id === state.roomId) ?? null;
   const headcount = 1 + state.attendees.length; // organiser + attendees
   const overCapacity = selectedRoom != null && headcount > selectedRoom.capacity;
 
   const attendeeSet = new Set(state.attendees.map((a) => a.toLowerCase()));
-  const staffOptions = staff.filter(
-    (s) => s.toLowerCase() !== organizerEmail.toLowerCase() && !attendeeSet.has(s.toLowerCase())
+  // Everyone except the organiser, filtered by the search box (name or email).
+  const otherStaff = staff.filter((s) => s.email.toLowerCase() !== organizerEmail.toLowerCase());
+  const q = staffQuery.trim().toLowerCase();
+  const shownStaff = otherStaff.filter(
+    (s) => !q || s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q)
   );
+  const staffName = (email: string) =>
+    staff.find((s) => s.email.toLowerCase() === email.toLowerCase())?.name;
 
   const addAttendees = (emails: string[]) => {
     setState((s) => {
@@ -1414,7 +1479,13 @@ function BookingModal({
   };
 
   const removeAttendee = (email: string) =>
-    setState((s) => ({ ...s, attendees: s.attendees.filter((a) => a !== email) }));
+    setState((s) => ({
+      ...s,
+      attendees: s.attendees.filter((a) => a.toLowerCase() !== email.toLowerCase()),
+    }));
+
+  const toggleStaff = (email: string) =>
+    attendeeSet.has(email.toLowerCase()) ? removeAttendee(email) : addAttendees([email]);
 
   const addExternal = () => {
     const emails = parseAttendees(externalInput);
@@ -1493,10 +1564,11 @@ function BookingModal({
             {state.attendees.length > 0 && (
               <div className="chips">
                 {state.attendees.map((a) => {
-                  const external = !staff.some((s) => s.toLowerCase() === a.toLowerCase());
+                  const name = staffName(a);
+                  const external = !name;
                   return (
-                    <span key={a} className={`chip-token${external ? ' external' : ''}`}>
-                      {a}
+                    <span key={a} className={`chip-token${external ? ' external' : ''}`} title={a}>
+                      {name ?? a}
                       {external && <span className="chip-tag">external</span>}
                       <button
                         type="button"
@@ -1511,21 +1583,32 @@ function BookingModal({
                 })}
               </div>
             )}
-            <select
-              value=""
-              onChange={(e) => {
-                if (e.target.value) addAttendees([e.target.value]);
-              }}
-            >
-              <option value="">
-                {staffOptions.length ? 'Add a staff member…' : 'All staff added'}
-              </option>
-              {staffOptions.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
+            {otherStaff.length > 0 && (
+              <div className="staff-pick">
+                <input
+                  type="text"
+                  value={staffQuery}
+                  placeholder="Search staff by name"
+                  onChange={(e) => setStaffQuery(e.target.value)}
+                />
+                <div className="staff-list">
+                  {shownStaff.map((m) => {
+                    const on = attendeeSet.has(m.email.toLowerCase());
+                    return (
+                      <label key={m.email} className={`staff-row${on ? ' on' : ''}`}>
+                        <input type="checkbox" checked={on} onChange={() => toggleStaff(m.email)} />
+                        <span className="avatar sm">{initials(m.name)}</span>
+                        <span className="staff-who">
+                          <span className="staff-name">{m.name}</span>
+                          <span className="staff-email">{m.email}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                  {shownStaff.length === 0 && <div className="staff-empty">No staff match “{staffQuery}”</div>}
+                </div>
+              </div>
+            )}
             <div className="attendee-external">
               <input
                 type="email"
