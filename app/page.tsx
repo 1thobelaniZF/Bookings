@@ -88,26 +88,6 @@ interface Identity {
   email: string;
 }
 
-// App mark: the same white office chair on orange used for the favicon.
-function BrandMark({ className }: { className: string }) {
-  return (
-    <svg className={className} viewBox="0 0 64 64" role="img" aria-label="Room Booking">
-      <rect width="64" height="64" rx="14" fill="var(--brand-orange)" />
-      <g fill="#ffffff">
-        <rect x="21" y="9" width="22" height="22" rx="6" />
-        <rect x="16" y="30" width="32" height="8" rx="4" />
-        <rect x="11" y="24" width="5" height="12" rx="2.5" />
-        <rect x="48" y="24" width="5" height="12" rx="2.5" />
-        <rect x="29.5" y="38" width="5" height="8" rx="1" />
-        <rect x="16" y="45" width="32" height="4" rx="2" />
-        <circle cx="18" cy="52" r="3.5" />
-        <circle cx="32" cy="52" r="3.5" />
-        <circle cx="46" cy="52" r="3.5" />
-      </g>
-    </svg>
-  );
-}
-
 interface FormState {
   id: number | null;
   roomId: number;
@@ -183,7 +163,6 @@ function IdentityGate({ onSubmit }: { onSubmit: (id: Identity) => void }) {
   return (
     <div className="gate">
       <div className="gate-card">
-        <BrandMark className="gate-logo" />
         <h1>Room Booking</h1>
         <p>Tell us who you are so we can attach your bookings to you.</p>
         <div className="form-grid">
@@ -483,7 +462,6 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
     <>
       <header className="app-header">
         <h1>
-          <BrandMark className="app-logo" />
           <span className="app-title">Room Booking</span>
         </h1>
         <div className="identity">
@@ -1036,18 +1014,8 @@ function AllBookings({
   );
 }
 
-// ---- Floor plan (room cards in office positions) ------------------------
-// Positions mirror the office layout, keyed by room name. Rooms not in the map
-// (e.g. newly added) are listed below the plan so nothing is ever hidden.
-const FLOOR_LAYOUT: Record<string, { x: number; y: number; w: number; h: number }> = {
-  Infinity: { x: 465, y: 24, w: 210, h: 150 },
-  Inspiration: { x: 700, y: 206, w: 185, h: 128 },
-  Innovation: { x: 700, y: 372, w: 185, h: 120 },
-  'Square Root': { x: 690, y: 556, w: 200, h: 140 },
-  Congruent: { x: 300, y: 372, w: 180, h: 120 },
-  Power: { x: 70, y: 372, w: 170, h: 120 },
-};
-
+// ---- Floor plan (solid colour tiles) ------------------------------------
+// One big tile per room, green when free and red when in use, readable at a glance.
 function FloorPlan({
   rooms,
   bookings,
@@ -1059,17 +1027,6 @@ function FloorPlan({
   now: Date;
   onPick: (room: Room) => void;
 }) {
-  const placed = rooms.filter((r) => FLOOR_LAYOUT[r.name]);
-  const unplaced = rooms.filter((r) => !FLOOR_LAYOUT[r.name]);
-
-  // Fit the map to the rooms' bounding box so there's no dead space around it.
-  const boxes = placed.map((r) => FLOOR_LAYOUT[r.name]);
-  const minX = Math.min(...boxes.map((p) => p.x));
-  const minY = Math.min(...boxes.map((p) => p.y));
-  const spanW = Math.max(...boxes.map((p) => p.x + p.w)) - minX;
-  const spanH = Math.max(...boxes.map((p) => p.y + p.h)) - minY;
-  const pct = (n: number, total: number) => `${(n / total) * 100}%`;
-
   return (
     <div>
       <div className="fp-legend">
@@ -1082,48 +1039,23 @@ function FloorPlan({
         <span className="plan-asof">Updated {fmtTime(now)}</span>
       </div>
 
-      {placed.length > 0 && (
-        <div className="fp-map" style={{ aspectRatio: `${spanW} / ${spanH}` }}>
-          {placed.map((r) => {
-            const p = FLOOR_LAYOUT[r.name];
-            const st = roomStatusNow(r.id, bookings, now);
-            const style = {
-              '--x': pct(p.x - minX, spanW),
-              '--y': pct(p.y - minY, spanH),
-              '--w': pct(p.w, spanW),
-              '--h': pct(p.h, spanH),
-            } as React.CSSProperties;
-            return (
-              <button
-                key={r.id}
-                className={`fp-room ${st.busy ? 'busy' : 'free'}`}
-                style={style}
-                onClick={() => onPick(r)}
-              >
-                <span className="fp-name">{r.name}</span>
-                <span className="fp-seats">
-                  <Users /> {r.capacity} {r.capacity === 1 ? 'seat' : 'seats'}
-                </span>
-                <span className="fp-status">
-                  <span className={`fp-dot ${st.busy ? 'busy' : 'free'}`} />
-                  {st.busy ? `In use until ${fmtTime(new Date(st.until!))}` : 'Free'}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {unplaced.length > 0 && (
-        <div className="plan-unplaced">
-          Not on the plan yet:{' '}
-          {unplaced.map((r) => (
-            <button key={r.id} className="chip" onClick={() => onPick(r)}>
-              {r.name}
+      <div className="fp-grid">
+        {rooms.map((r) => {
+          const st = roomStatusNow(r.id, bookings, now);
+          return (
+            <button key={r.id} className={`fp-tile ${st.busy ? 'busy' : 'free'}`} onClick={() => onPick(r)}>
+              <span className="fp-name">{r.name}</span>
+              <span className="fp-seats">
+                <Users /> {r.capacity} {r.capacity === 1 ? 'seat' : 'seats'}
+              </span>
+              <span className="fp-status">
+                {st.busy ? `In use until ${fmtTime(new Date(st.until!))}` : 'Free now'}
+              </span>
+              {st.busy && st.title && <span className="fp-meeting">{st.title}</span>}
             </button>
-          ))}
-        </div>
-      )}
+          );
+        })}
+      </div>
     </div>
   );
 }
