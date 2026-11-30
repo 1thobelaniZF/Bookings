@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   LayoutList,
@@ -18,6 +18,9 @@ import {
   CalendarClock,
   Map as MapIcon,
   DoorOpen,
+  Search,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { ALLOWED_EMAIL_DOMAIN, isAllowedEmail } from '@/lib/email';
 import type { BookingWithRoom, Room } from '@/lib/types';
@@ -85,33 +88,22 @@ interface Identity {
   email: string;
 }
 
-// Company logo. Uses /logo.png (drop the official file into `public/logo.png`)
-// and falls back to an on-brand text wordmark until that file is present.
-function Logo({ className, wordmarkHeight }: { className: string; wordmarkHeight: number }) {
-  const [failed, setFailed] = useState(false);
-  if (!failed) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return (
-      <img
-        src="/logo.png"
-        alt="Zenex Foundation"
-        className={className}
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-  const w = wordmarkHeight * 3.7;
+// App mark: the same white office chair on orange used for the favicon.
+function BrandMark({ className }: { className: string }) {
   return (
-    <svg
-      className={className}
-      viewBox="0 0 260 70"
-      width={w}
-      height={wordmarkHeight}
-      role="img"
-      aria-label="Zenex Foundation"
-    >
-      <text x="0" y="44" fontFamily="Arial, Helvetica, sans-serif" fontWeight="800" fontSize="50" fill="var(--brand-orange)" letterSpacing="1">ZENEX</text>
-      <text x="3" y="65" fontFamily="Arial, Helvetica, sans-serif" fontWeight="700" fontSize="15" fill="var(--primary)" letterSpacing="7.5">FOUNDATION</text>
+    <svg className={className} viewBox="0 0 64 64" role="img" aria-label="Room Booking">
+      <rect width="64" height="64" rx="14" fill="var(--brand-orange)" />
+      <g fill="#ffffff">
+        <rect x="21" y="9" width="22" height="22" rx="6" />
+        <rect x="16" y="30" width="32" height="8" rx="4" />
+        <rect x="11" y="24" width="5" height="12" rx="2.5" />
+        <rect x="48" y="24" width="5" height="12" rx="2.5" />
+        <rect x="29.5" y="38" width="5" height="8" rx="1" />
+        <rect x="16" y="45" width="32" height="4" rx="2" />
+        <circle cx="18" cy="52" r="3.5" />
+        <circle cx="32" cy="52" r="3.5" />
+        <circle cx="46" cy="52" r="3.5" />
+      </g>
     </svg>
   );
 }
@@ -191,7 +183,7 @@ function IdentityGate({ onSubmit }: { onSubmit: (id: Identity) => void }) {
   return (
     <div className="gate">
       <div className="gate-card">
-        <Logo className="gate-logo" wordmarkHeight={52} />
+        <BrandMark className="gate-logo" />
         <h1>Room Booking</h1>
         <p>Tell us who you are so we can attach your bookings to you.</p>
         <div className="form-grid">
@@ -234,6 +226,9 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
   const [myBookings, setMyBookings] = useState<BookingWithRoom[]>([]);
   const [allBookings, setAllBookings] = useState<BookingWithRoom[]>([]);
   const [view, setView] = useState<'calendar' | 'all' | 'admin'>('all');
+  const [allMode, setAllMode] = useState<'list' | 'plan'>('plan');
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [isAdmin, setIsAdmin] = useState(false);
   const [staff, setStaff] = useState<string[]>([]);
   const [form, setForm] = useState<FormState | null>(null);
@@ -404,15 +399,107 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
 
   const isThisWeek = sameDay(weekStart, startOfWeek(new Date()));
 
+  // Theme: the <head> script may already have applied a saved choice; otherwise
+  // we mirror the system setting so the toggle icon starts out correct.
+  useEffect(() => {
+    const saved = document.documentElement.dataset.theme;
+    if (saved === 'light' || saved === 'dark') setTheme(saved);
+    else if (window.matchMedia('(prefers-color-scheme: dark)').matches) setTheme('dark');
+  }, []);
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try {
+        localStorage.setItem('theme', next);
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+
+  // ⌘K / Ctrl+K opens the command bar from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const showAll = (mode: 'list' | 'plan') => {
+    setView('all');
+    setAllMode(mode);
+  };
+  const commands: Command[] = [
+    { id: 'new', group: 'Actions', label: 'New booking', icon: <Plus />, run: () => openNew() },
+    { id: 'plan', group: 'Go to', label: 'Floor plan', icon: <MapIcon />, run: () => showAll('plan') },
+    { id: 'list', group: 'Go to', label: 'All bookings list', icon: <LayoutList />, run: () => showAll('list') },
+    { id: 'cal', group: 'Go to', label: 'Calendar', icon: <CalendarDays />, run: () => setView('calendar') },
+    ...(isAdmin
+      ? [{ id: 'admin', group: 'Go to', label: 'Manage rooms', icon: <Settings2 />, run: () => setView('admin') }]
+      : []),
+    ...rooms.map((r) => ({
+      id: `book-${r.id}`,
+      group: 'Rooms',
+      label: `Book ${r.name}`,
+      hint: `${r.capacity} seats`,
+      icon: <DoorOpen />,
+      run: () => openNew(undefined, r.id),
+    })),
+    ...rooms.map((r) => ({
+      id: `cal-${r.id}`,
+      group: 'Rooms',
+      label: `${r.name} calendar`,
+      icon: <CalendarDays />,
+      run: () => {
+        setSelectedRoomId(r.id);
+        setView('calendar');
+      },
+    })),
+    ...upcomingMine.map((b) => ({
+      id: `edit-${b.id}`,
+      group: 'My bookings',
+      label: `Edit: ${b.title}`,
+      hint: `${b.roomName} · ${fmtDateLong(new Date(b.startTime))} ${fmtTime(new Date(b.startTime))}`,
+      icon: <Pencil />,
+      run: () => openEdit(b),
+    })),
+    {
+      id: 'theme',
+      group: 'Settings',
+      label: theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
+      icon: theme === 'dark' ? <Sun /> : <Moon />,
+      run: toggleTheme,
+    },
+    { id: 'signout', group: 'Settings', label: 'Switch user', icon: <LogOut />, run: onSignOut },
+  ];
+
   return (
     <>
       <header className="app-header">
         <h1>
-          <Logo className="app-logo" wordmarkHeight={34} />
-          <span className="app-title-sep">|</span>
+          <BrandMark className="app-logo" />
           <span className="app-title">Room Booking</span>
         </h1>
         <div className="identity">
+          <button className="cmd-trigger" onClick={() => setCmdOpen(true)} aria-label="Open command bar">
+            <Search />
+            <span className="cmd-trigger-text">Search or jump to…</span>
+            <kbd>⌘K</kbd>
+          </button>
+          <button
+            className="btn btn-ghost icon"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          >
+            {theme === 'dark' ? <Sun /> : <Moon />}
+          </button>
           <span className="avatar" title={identity.email}>
             {initials(identity.name)}
           </span>
@@ -653,6 +740,8 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
             onEdit={openEdit}
             onCancel={cancelBooking}
             onBookRoom={(roomId) => openNew(undefined, roomId)}
+            mode={allMode}
+            setMode={setAllMode}
           />
         )}
       </div>
@@ -669,6 +758,8 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
         />
       )}
 
+      {cmdOpen && <CommandBar commands={commands} onClose={() => setCmdOpen(false)} />}
+
       {toast && (
         <div className={`toast ${toast.kind}`}>
           {toast.kind === 'err' ? <AlertCircle /> : <Check />}
@@ -684,6 +775,97 @@ function nextRoundHour(): Date {
   d.setMinutes(0, 0, 0);
   d.setHours(d.getHours() + 1);
   return d;
+}
+
+// ---- Command bar (⌘K) ---------------------------------------------------
+interface Command {
+  id: string;
+  group: string;
+  label: string;
+  hint?: string;
+  icon: React.ReactNode;
+  run: () => void;
+}
+
+function CommandBar({ commands, onClose }: { commands: Command[]; onClose: () => void }) {
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Every word typed must appear somewhere in the label or hint.
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const results = commands.filter((c) => {
+    const hay = `${c.label} ${c.hint ?? ''} ${c.group}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+
+  useEffect(() => setActive(0), [query]);
+  useEffect(() => {
+    listRef.current?.querySelector('.cmd-item.active')?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+
+  const choose = (c: Command | undefined) => {
+    if (!c) return;
+    onClose();
+    c.run();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive((i) => Math.min(i + 1, results.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((i) => Math.max(i - 1, 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      choose(results[active]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+    }
+  };
+
+  let lastGroup = '';
+  return (
+    <div className="modal-overlay cmd-overlay" onClick={onClose}>
+      <div className="cmd" role="dialog" aria-label="Command bar" onClick={(e) => e.stopPropagation()}>
+        <div className="cmd-input">
+          <Search />
+          <input
+            autoFocus
+            type="text"
+            value={query}
+            placeholder="Type a command or room name…"
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          <kbd>esc</kbd>
+        </div>
+        <div className="cmd-list" ref={listRef}>
+          {results.length === 0 && <div className="cmd-empty">No matches for “{query}”</div>}
+          {results.map((c, i) => {
+            const header = c.group !== lastGroup ? c.group : null;
+            lastGroup = c.group;
+            return (
+              <div key={c.id}>
+                {header && <div className="cmd-group">{header}</div>}
+                <button
+                  className={`cmd-item${i === active ? ' active' : ''}`}
+                  onMouseMove={() => setActive(i)}
+                  onClick={() => choose(c)}
+                >
+                  {c.icon}
+                  <span className="cmd-label">{c.label}</span>
+                  {c.hint && <span className="cmd-hint">{c.hint}</span>}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // ---- All bookings dashboard ---------------------------------------------
@@ -709,6 +891,8 @@ function AllBookings({
   onEdit,
   onCancel,
   onBookRoom,
+  mode,
+  setMode,
 }: {
   bookings: BookingWithRoom[];
   rooms: Room[];
@@ -716,8 +900,9 @@ function AllBookings({
   onEdit: (b: BookingWithRoom) => void;
   onCancel: (b: BookingWithRoom) => void;
   onBookRoom: (roomId: number) => void;
+  mode: 'list' | 'plan';
+  setMode: (m: 'list' | 'plan') => void;
 }) {
-  const [mode, setMode] = useState<'list' | 'plan'>('plan');
   const [roomFilter, setRoomFilter] = useState<string>('all');
   const [detailRoom, setDetailRoom] = useState<Room | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -851,7 +1036,7 @@ function AllBookings({
   );
 }
 
-// ---- Floor plan (overhead office map) -----------------------------------
+// ---- Floor plan (room cards in office positions) ------------------------
 // Positions mirror the office layout, keyed by room name. Rooms not in the map
 // (e.g. newly added) are listed below the plan so nothing is ever hidden.
 const FLOOR_LAYOUT: Record<string, { x: number; y: number; w: number; h: number }> = {
@@ -862,80 +1047,6 @@ const FLOOR_LAYOUT: Record<string, { x: number; y: number; w: number; h: number 
   Congruent: { x: 300, y: 372, w: 180, h: 120 },
   Power: { x: 70, y: 372, w: 170, h: 120 },
 };
-
-// Draws realistic overhead furniture inside a room: a conference table with
-// chairs for meeting rooms, or a desk + monitor + chair for private offices.
-function Furniture({
-  box,
-  capacity,
-}: {
-  box: { x: number; y: number; w: number; h: number };
-  capacity: number;
-}) {
-  const stroke = '#1b1b1b';
-  const chairFill = 'none';
-  const tableFill = 'none';
-  const areaX = box.x + 16;
-  const areaY = box.y + 48;
-  const areaW = box.w - 32;
-  const areaH = box.h - 48 - 34;
-  const cs = 9; // chair size (overhead)
-  const gap = 6;
-
-  // Private office: a desk against the wall, a monitor, and a chair.
-  if (capacity <= 3) {
-    const deskW = Math.min(areaW * 0.72, 120);
-    const deskH = 15;
-    const deskX = box.x + (box.w - deskW) / 2;
-    const deskY = areaY + areaH - deskH - 18;
-    const monW = deskW * 0.42;
-    const monX = deskX + (deskW - monW) / 2;
-    const chairW = 18;
-    const chairH = 12;
-    return (
-      <g opacity={0.92} pointerEvents="none">
-        <rect x={monX} y={deskY - 7} width={monW} height={6} rx={1.5} fill="none" stroke={stroke} />
-        <rect x={deskX} y={deskY} width={deskW} height={deskH} rx={3} fill={tableFill} stroke={stroke} />
-        <rect
-          x={box.x + (box.w - chairW) / 2}
-          y={deskY + deskH + 6}
-          width={chairW}
-          height={chairH}
-          rx={3}
-          fill={chairFill}
-          stroke={stroke}
-        />
-      </g>
-    );
-  }
-
-  // Meeting room: central table with chairs down both long sides (+ ends if big).
-  const tableX = areaX + cs + 4;
-  const tableY = areaY + cs + 4;
-  const tableW = areaW - 2 * (cs + 4);
-  const tableH = areaH - 2 * (cs + 4);
-  const maxPerSide = Math.max(1, Math.floor((tableW + gap) / (cs + gap)));
-  const perSide = Math.min(Math.max(Math.round(capacity / 2), 1), maxPerSide);
-  const chairs: { x: number; y: number }[] = [];
-  for (let i = 0; i < perSide; i++) {
-    const cxc = tableX + ((i + 0.5) * tableW) / perSide - cs / 2;
-    chairs.push({ x: cxc, y: areaY });
-    chairs.push({ x: cxc, y: areaY + areaH - cs });
-  }
-  if (capacity >= 8 && tableH >= 24) {
-    const cyc = tableY + tableH / 2 - cs / 2;
-    chairs.push({ x: areaX, y: cyc });
-    chairs.push({ x: areaX + areaW - cs, y: cyc });
-  }
-  return (
-    <g opacity={0.92} pointerEvents="none">
-      <rect x={tableX} y={tableY} width={tableW} height={tableH} rx={5} fill={tableFill} stroke={stroke} />
-      {chairs.map((c, i) => (
-        <rect key={i} x={c.x} y={c.y} width={cs} height={cs} rx={2.5} fill={chairFill} stroke={stroke} />
-      ))}
-    </g>
-  );
-}
 
 function FloorPlan({
   rooms,
@@ -951,129 +1062,57 @@ function FloorPlan({
   const placed = rooms.filter((r) => FLOOR_LAYOUT[r.name]);
   const unplaced = rooms.filter((r) => !FLOOR_LAYOUT[r.name]);
 
-  const corridors = [
-    { x: 560, y: 150, w: 24, h: 470 }, // vertical spine
-    { x: 584, y: 262, w: 116, h: 16 }, // → Inspiration
-    { x: 584, y: 424, w: 116, h: 16 }, // → Innovation
-    { x: 584, y: 610, w: 106, h: 16 }, // → Square Root
-    { x: 480, y: 424, w: 80, h: 16 }, // spine → Congruent
-    { x: 240, y: 424, w: 60, h: 16 }, // Congruent → Power
-  ];
-
-  const ink = '#1b1b1b';
+  // Fit the map to the rooms' bounding box so there's no dead space around it.
+  const boxes = placed.map((r) => FLOOR_LAYOUT[r.name]);
+  const minX = Math.min(...boxes.map((p) => p.x));
+  const minY = Math.min(...boxes.map((p) => p.y));
+  const spanW = Math.max(...boxes.map((p) => p.x + p.w)) - minX;
+  const spanH = Math.max(...boxes.map((p) => p.y + p.h)) - minY;
+  const pct = (n: number, total: number) => `${(n / total) * 100}%`;
 
   return (
     <div>
-      <div className="plan-legend bp-legend">
+      <div className="fp-legend">
         <span>
-          <span className="bp-swatch free" /> Free
+          <span className="fp-dot free" /> Free
         </span>
         <span>
-          <span className="bp-swatch busy" /> In use
+          <span className="fp-dot busy" /> In use
         </span>
-        <span className="plan-asof">ZENEX FOUNDATION · OFFICE FLOOR PLAN · as of {fmtTime(now)}</span>
+        <span className="plan-asof">Updated {fmtTime(now)}</span>
       </div>
 
-      <div className="bp-wrap">
-        <svg viewBox="0 0 920 720" className="bp-plan" role="img" aria-label="Office floor plan">
-          <defs>
-            <pattern id="bp-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-              <path d="M24 0H0V24" fill="none" stroke="#e1e5ec" strokeWidth="1" />
-            </pattern>
-            <pattern id="bp-grid-major" width="120" height="120" patternUnits="userSpaceOnUse">
-              <path d="M120 0H0V120" fill="none" stroke="#cfd5de" strokeWidth="1.2" />
-            </pattern>
-          </defs>
-
-          {/* drafting paper + grid */}
-          <rect x="0" y="0" width="920" height="720" fill="#fbfbf9" />
-          <rect x="0" y="0" width="920" height="720" fill="url(#bp-grid)" />
-          <rect x="0" y="0" width="920" height="720" fill="url(#bp-grid-major)" />
-          {/* border frame */}
-          <rect x="8" y="8" width="904" height="704" fill="none" stroke={ink} strokeWidth="2" />
-          <rect x="14" y="14" width="892" height="692" fill="none" stroke={ink} strokeWidth="1" />
-
-          {/* corridors / hallways */}
-          {corridors.map((c, i) => (
-            <rect key={i} x={c.x} y={c.y} width={c.w} height={c.h} fill="#ffffff" stroke={ink} strokeWidth="1" />
-          ))}
-
+      {placed.length > 0 && (
+        <div className="fp-map" style={{ aspectRatio: `${spanW} / ${spanH}` }}>
           {placed.map((r) => {
             const p = FLOOR_LAYOUT[r.name];
             const st = roomStatusNow(r.id, bookings, now);
-            const cx = p.x + p.w / 2;
-            const by = p.y + p.h;
-            const dw = 26;
-            // Door sits in the bottom-left corner so the status badge can use the bottom-right.
-            const hx = p.x + 10;
-            const label = st.busy ? `IN USE · ${fmtTime(new Date(st.until!))}` : 'FREE';
-            const badgeW = Math.min(label.length * 6.2 + 16, p.w - 52);
-            const badgeH = 18;
-            const badgeX = p.x + p.w - 10 - badgeW;
-            const badgeY = by - 10 - badgeH;
+            const style = {
+              '--x': pct(p.x - minX, spanW),
+              '--y': pct(p.y - minY, spanH),
+              '--w': pct(p.w, spanW),
+              '--h': pct(p.h, spanH),
+            } as React.CSSProperties;
             return (
-              <g
+              <button
                 key={r.id}
-                className="bp-room"
+                className={`fp-room ${st.busy ? 'busy' : 'free'}`}
+                style={style}
                 onClick={() => onPick(r)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') onPick(r);
-                }}
               >
-                {/* room (outer wall), tinted green when free / red when in use */}
-                <rect
-                  className="bp-room-fill"
-                  x={p.x}
-                  y={p.y}
-                  width={p.w}
-                  height={p.h}
-                  fill={st.busy ? '#fdecec' : '#eaf7ee'}
-                  stroke={ink}
-                  strokeWidth="2.5"
-                />
-                {/* inner wall line (double-line detail) */}
-                <rect x={p.x + 4} y={p.y + 4} width={p.w - 8} height={p.h - 8} fill="none" stroke={ink} strokeWidth="1" />
-                {/* door swing */}
-                <path
-                  d={`M ${hx} ${by} L ${hx} ${by - dw} A ${dw} ${dw} 0 0 1 ${hx + dw} ${by}`}
-                  fill="none"
-                  stroke={ink}
-                  strokeWidth="1"
-                />
-                <Furniture box={p} capacity={r.capacity} />
-                <text x={cx} y={p.y + 24} textAnchor="middle" className="bp-name">
-                  {r.name.toUpperCase()}
-                </text>
-                <text x={cx} y={p.y + 38} textAnchor="middle" className="bp-sub">
-                  {r.capacity} PAX
-                </text>
-                <rect
-                  x={badgeX}
-                  y={badgeY}
-                  width={badgeW}
-                  height={badgeH}
-                  rx={9}
-                  fill={st.busy ? 'var(--danger)' : 'var(--success)'}
-                />
-                <text x={badgeX + badgeW / 2} y={badgeY + 12.5} textAnchor="middle" className="bp-status">
-                  {label}
-                </text>
-              </g>
+                <span className="fp-name">{r.name}</span>
+                <span className="fp-seats">
+                  <Users /> {r.capacity} {r.capacity === 1 ? 'seat' : 'seats'}
+                </span>
+                <span className="fp-status">
+                  <span className={`fp-dot ${st.busy ? 'busy' : 'free'}`} />
+                  {st.busy ? `In use until ${fmtTime(new Date(st.until!))}` : 'Free'}
+                </span>
+              </button>
             );
           })}
-
-          {/* north arrow */}
-          <g transform="translate(866,54)">
-            <line x1="0" y1="22" x2="0" y2="-16" stroke={ink} strokeWidth="1.5" />
-            <path d="M0 -24 L5 -12 L-5 -12 Z" fill={ink} />
-            <text x="0" y="38" textAnchor="middle" className="bp-sub">
-              N
-            </text>
-          </g>
-        </svg>
-      </div>
+        </div>
+      )}
 
       {unplaced.length > 0 && (
         <div className="plan-unplaced">
