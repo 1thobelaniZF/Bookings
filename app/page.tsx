@@ -285,6 +285,7 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
   const [allBookings, setAllBookings] = useState<BookingWithRoom[]>([]);
   const [view, setView] = useState<'calendar' | 'all' | 'admin'>('all');
   const [allMode, setAllMode] = useState<'list' | 'plan'>('plan');
+  const [upcomingScope, setUpcomingScope] = useState<'everyone' | 'mine'>('everyone');
   const [cmdOpen, setCmdOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [isAdmin, setIsAdmin] = useState(false);
@@ -358,9 +359,7 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
 
   useEffect(() => loadWeekBookings(), [loadWeekBookings]);
   useEffect(() => loadMyBookings(), [loadMyBookings]);
-  useEffect(() => {
-    if (view === 'all') loadAllBookings();
-  }, [view, loadAllBookings]);
+  useEffect(() => loadAllBookings(), [loadAllBookings]);
 
   const refresh = () => {
     loadWeekBookings();
@@ -538,39 +537,70 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
   ];
 
   // Your upcoming bookings, shown under both the calendar and the All bookings page.
+  const myEmail = identity.email.toLowerCase();
+  const upcomingEveryone = allBookings
+    .filter((b) => new Date(b.endTime) >= new Date())
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const upcomingList = upcomingScope === 'mine' ? upcomingMine : upcomingEveryone;
+
+  // Upcoming bookings (everyone's, or just yours), shown under both the calendar and the
+  // All bookings page. Only your own bookings can be edited or cancelled.
   const myBookingsPanel = (
     <div className="panel">
-      <h2>My upcoming bookings</h2>
-      {upcomingMine.length === 0 ? (
+      <div className="allbk-head">
+        <h2>Upcoming bookings</h2>
+        <span className="allbk-count">{upcomingList.length}</span>
+        <div className="spacer" />
+        <div className="view-toggle sub">
+          <button
+            className={upcomingScope === 'everyone' ? 'active' : ''}
+            onClick={() => setUpcomingScope('everyone')}
+          >
+            <Users />
+            Everyone
+          </button>
+          <button className={upcomingScope === 'mine' ? 'active' : ''} onClick={() => setUpcomingScope('mine')}>
+            <CalendarClock />
+            Mine
+          </button>
+        </div>
+      </div>
+      {upcomingList.length === 0 ? (
         <div className="empty">
           <CalendarClock />
-          You have no upcoming bookings. Use New booking to book a room.
+          {upcomingScope === 'mine'
+            ? 'You have no upcoming bookings. Use New booking to book a room.'
+            : 'No upcoming bookings yet. Use New booking to book a room.'}
         </div>
       ) : (
         <div className="mybk-list">
-          {upcomingMine.map((b) => {
+          {upcomingList.map((b) => {
             const s = new Date(b.startTime);
             const e = new Date(b.endTime);
+            const mine = b.bookedByEmail.toLowerCase() === myEmail;
             return (
               <div key={b.id} className="mybk-row">
                 <div className="info">
                   <div className="t">{b.title}</div>
                   <div className="s">
                     {b.roomName} — {fmtDateLong(s)}, {fmtTime(s)}–{fmtTime(e)}
+                    {upcomingScope === 'everyone' && ` · ${mine ? 'You' : b.bookedByName}`}
                     {b.attendees.length > 0 &&
                       ` · ${b.attendees.length} guest${b.attendees.length === 1 ? '' : 's'}`}
                   </div>
                 </div>
-                <div className="mybk-actions">
-                  <button className="btn" onClick={() => openEdit(b)}>
-                    <Pencil />
-                    Edit
-                  </button>
-                  <button className="btn btn-danger" onClick={() => cancelBooking(b)}>
-                    <Trash2 />
-                    Cancel
-                  </button>
-                </div>
+                {mine && (
+                  <div className="mybk-actions">
+                    <button className="btn" onClick={() => openEdit(b)}>
+                      <Pencil />
+                      Edit
+                    </button>
+                    <button className="btn btn-danger" onClick={() => cancelBooking(b)}>
+                      <Trash2 />
+                      Cancel
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
