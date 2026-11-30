@@ -57,13 +57,13 @@
 /* Dark theme: follows the system unless the user picked light, or forced via the toggle. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #0f1115;
-    --surface: #181b21;
-    --surface-2: #1f232a;
-    --border: #2a2f37;
-    --border-strong: #363c46;
-    --text: #e8eaed;
-    --text-muted: #9aa1ac;
+    --bg: #000000;
+    --surface: #111111;
+    --surface-2: #1a1a1a;
+    --border: #262626;
+    --border-strong: #333333;
+    --text: #f2f2f2;
+    --text-muted: #a3a3a3;
     --primary: #3b82f6;
     --primary-hover: #60a5fa;
     --primary-soft: rgba(59, 130, 246, 0.2);
@@ -73,11 +73,11 @@
     --danger-soft: rgba(240, 106, 110, 0.15);
     --success: #3fbf6f;
     --success-strong: #1b8a4a;
-    --header-bg: #181b21;
-    --track: #232830;
-    --row-line: #232830;
+    --header-bg: #111111;
+    --track: #1c1c1c;
+    --row-line: #1c1c1c;
     --hover-tint: rgba(255, 255, 255, 0.06);
-    --input-hover: #434a55;
+    --input-hover: #444444;
     --overlay: rgba(0, 0, 0, 0.6);
     --tile-free: #1b8a4a;
     --tile-free-hover: #1f9d55;
@@ -94,13 +94,13 @@
   }
 }
 :root[data-theme='dark'] {
-  --bg: #0f1115;
-  --surface: #181b21;
-  --surface-2: #1f232a;
-  --border: #2a2f37;
-  --border-strong: #363c46;
-  --text: #e8eaed;
-  --text-muted: #9aa1ac;
+  --bg: #000000;
+  --surface: #111111;
+  --surface-2: #1a1a1a;
+  --border: #262626;
+  --border-strong: #333333;
+  --text: #f2f2f2;
+  --text-muted: #a3a3a3;
   --primary: #3b82f6;
   --primary-hover: #60a5fa;
   --primary-soft: rgba(59, 130, 246, 0.2);
@@ -110,11 +110,11 @@
   --danger-soft: rgba(240, 106, 110, 0.15);
   --success: #3fbf6f;
   --success-strong: #1b8a4a;
-  --header-bg: #181b21;
-  --track: #232830;
-  --row-line: #232830;
+  --header-bg: #111111;
+  --track: #1c1c1c;
+  --row-line: #1c1c1c;
   --hover-tint: rgba(255, 255, 255, 0.06);
-  --input-hover: #434a55;
+  --input-hover: #444444;
   --overlay: rgba(0, 0, 0, 0.6);
   --tile-free: #1b8a4a;
   --tile-free-hover: #1f9d55;
