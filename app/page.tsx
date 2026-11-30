@@ -233,7 +233,7 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
   const [bookings, setBookings] = useState<BookingWithRoom[]>([]);
   const [myBookings, setMyBookings] = useState<BookingWithRoom[]>([]);
   const [allBookings, setAllBookings] = useState<BookingWithRoom[]>([]);
-  const [view, setView] = useState<'calendar' | 'all' | 'admin'>('calendar');
+  const [view, setView] = useState<'calendar' | 'all' | 'admin'>('all');
   const [isAdmin, setIsAdmin] = useState(false);
   const [staff, setStaff] = useState<string[]>([]);
   const [form, setForm] = useState<FormState | null>(null);
@@ -427,16 +427,16 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
       <div className="container">
         <div className="toolbar">
           <div className="view-toggle">
+            <button className={view === 'all' ? 'active' : ''} onClick={() => setView('all')}>
+              <LayoutList />
+              All bookings
+            </button>
             <button
               className={view === 'calendar' ? 'active' : ''}
               onClick={() => setView('calendar')}
             >
               <CalendarDays />
               Calendar
-            </button>
-            <button className={view === 'all' ? 'active' : ''} onClick={() => setView('all')}>
-              <LayoutList />
-              All bookings
             </button>
             {isAdmin && (
               <button className={view === 'admin' ? 'active' : ''} onClick={() => setView('admin')}>
@@ -717,7 +717,7 @@ function AllBookings({
   onCancel: (b: BookingWithRoom) => void;
   onBookRoom: (roomId: number) => void;
 }) {
-  const [mode, setMode] = useState<'list' | 'plan'>('list');
+  const [mode, setMode] = useState<'list' | 'plan'>('plan');
   const [roomFilter, setRoomFilter] = useState<string>('all');
   const [detailRoom, setDetailRoom] = useState<Room | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -755,13 +755,13 @@ function AllBookings({
         </span>
         <div className="spacer" />
         <div className="view-toggle sub">
-          <button className={mode === 'list' ? 'active' : ''} onClick={() => setMode('list')}>
-            <LayoutList />
-            List
-          </button>
           <button className={mode === 'plan' ? 'active' : ''} onClick={() => setMode('plan')}>
             <MapIcon />
             Floor plan
+          </button>
+          <button className={mode === 'list' ? 'active' : ''} onClick={() => setMode('list')}>
+            <LayoutList />
+            List
           </button>
         </div>
         {mode === 'list' && (
