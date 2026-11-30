@@ -586,12 +586,7 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
           <>
         {selectedRoom && (
           <div className="room-meta">
-            <span
-              className="chip room-pill"
-              style={{ background: roomColor(selectedRoom.id) }}
-            >
-              {selectedRoom.name}
-            </span>
+            <span className="chip room-pill">{selectedRoom.name}</span>
             <span className="chip">
               <Users /> {selectedRoom.capacity} seats
             </span>
@@ -607,15 +602,16 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
             <span className="spacer" />
             <span className="legend">
               <span>
-                <span className="dot" style={{ background: roomColor(selectedRoom.id) }} />
+                <span className="dot booked" />
                 Booked
               </span>
               <span>
-                <span
-                  className="dot"
-                  style={{ background: roomColor(selectedRoom.id), boxShadow: '0 0 0 2px #fff, 0 0 0 3px rgba(0,0,0,0.25)' }}
-                />
+                <span className="dot mine" />
                 Yours
+              </span>
+              <span>
+                <span className="dot free" />
+                Free
               </span>
             </span>
           </div>
@@ -675,7 +671,6 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
                       <BookingBlock
                         key={b.id}
                         booking={b}
-                        color={roomColor(b.roomId)}
                         mine={b.bookedByEmail.toLowerCase() === identity.email.toLowerCase()}
                         onClick={() => openEdit(b)}
                       />
@@ -1336,12 +1331,10 @@ function NowLine() {
 // ---- Booking block on the calendar --------------------------------------
 function BookingBlock({
   booking,
-  color,
   mine,
   onClick,
 }: {
   booking: BookingWithRoom;
-  color: string;
   mine: boolean;
   onClick: () => void;
 }) {
@@ -1357,7 +1350,7 @@ function BookingBlock({
   return (
     <div
       className={`booking-block${mine ? ' mine' : ''}`}
-      style={{ top: `${top}px`, height: `${height}px`, background: color }}
+      style={{ top: `${top}px`, height: `${height}px` }}
       onClick={(e) => {
         e.stopPropagation();
         onClick();

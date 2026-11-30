@@ -442,6 +442,7 @@ label.field,
 .chip.room-pill {
   border: none;
   color: #fff;
+  background: var(--primary);
 }
 .legend {
   display: flex;
@@ -451,20 +452,28 @@ label.field,
   align-items: center;
 }
 .legend .dot {
-  width: 11px;
-  height: 11px;
-  border-radius: 3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
   display: inline-block;
-  margin-right: 5px;
-  vertical-align: -1px;
+  margin-right: 6px;
+  vertical-align: 0;
+}
+.legend .dot.booked {
+  background: var(--tile-busy);
+}
+.legend .dot.mine {
+  background: var(--primary);
+}
+.legend .dot.free {
+  background: var(--tile-free);
 }
 
 /* Calendar ---------------------------------------------------------------- */
 .calendar {
   background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 .calendar-scroll {
@@ -479,7 +488,7 @@ label.field,
 .cal-dayhead {
   position: sticky;
   top: 0;
-  background: var(--surface-2);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
   z-index: 2;
 }
@@ -501,7 +510,7 @@ label.field,
   font-weight: 700;
 }
 .cal-dayhead.today .dnum span {
-  background: var(--brand-orange);
+  background: var(--primary);
   color: #fff;
   border-radius: 999px;
   padding: 1px 9px;
@@ -528,15 +537,16 @@ label.field,
   cursor: pointer;
   transition: background 0.1s, box-shadow 0.1s;
 }
+/* Hovering an empty slot shows it as free, like the green tiles. */
 .cal-slot:hover {
-  background: var(--primary-soft);
-  box-shadow: inset 0 0 0 1px var(--primary);
+  background: var(--free-bg);
+  box-shadow: inset 0 0 0 1px var(--tile-free);
 }
 .cal-daycol.weekend {
   background: var(--surface-2);
 }
 .cal-daycol.today {
-  background: rgba(239, 125, 34, 0.03);
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
 }
 
 /* Live "now" indicator */
@@ -545,7 +555,7 @@ label.field,
   left: 0;
   right: 0;
   height: 0;
-  border-top: 2px solid var(--brand-orange);
+  border-top: 2px solid var(--primary);
   z-index: 4;
   pointer-events: none;
 }
@@ -557,33 +567,37 @@ label.field,
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--brand-orange);
+  background: var(--primary);
 }
 
 /* Booking blocks ---------------------------------------------------------- */
+/* Other people's bookings are red like the "In use" tiles; yours are blue. */
 .booking-block {
   position: absolute;
   left: 3px;
   right: 3px;
   color: #fff;
-  border-radius: var(--r-sm);
-  padding: 4px 7px;
+  border-radius: 10px;
+  padding: 5px 8px;
   font-size: 11px;
   overflow: hidden;
   z-index: 3;
-  background: var(--primary);
-  border-left: 3px solid rgba(255, 255, 255, 0.55);
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.08s, box-shadow 0.12s, filter 0.12s;
+  background: var(--tile-busy);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
 }
 .booking-block:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow);
-  filter: brightness(1.04);
+  background: var(--tile-busy-hover);
   z-index: 5;
 }
+.booking-block:active {
+  transform: scale(0.98);
+}
 .booking-block.mine {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px rgba(255, 255, 255, 0.8), var(--shadow-sm);
+  background: var(--primary);
+}
+.booking-block.mine:hover {
+  background: var(--primary-hover);
 }
 .booking-block .bk-title {
   font-weight: 700;
