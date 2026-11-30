@@ -932,6 +932,66 @@ label.field,
   font-size: 14px;
   color: var(--text);
 }
+.staff-pick {
+  position: relative;
+}
+.staff-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 42px;
+  padding: 0 12px 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.staff-trigger:hover,
+.staff-trigger.open {
+  border-color: var(--primary);
+}
+.staff-trigger svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.staff-trigger-text {
+  flex: 1;
+}
+.staff-trigger.open .staff-chevron {
+  transform: rotate(180deg);
+}
+.staff-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  animation: modalIn 0.15s ease;
+}
+.staff-done {
+  align-self: flex-end;
+  padding: 7px 16px;
+}
+.staff-row.all {
+  border-bottom: 1px solid var(--border);
+  border-radius: 10px 10px 0 0;
+  margin-bottom: 2px;
+}
+.avatar.sm.all svg {
+  width: 14px;
+  height: 14px;
+}
 .staff-list {
   display: flex;
   flex-direction: column;

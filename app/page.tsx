@@ -7,6 +7,7 @@ import {
   Settings2,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Plus,
   Users,
   Pencil,
@@ -1448,6 +1449,18 @@ function BookingModal({
   const [saving, setSaving] = useState(false);
   const [externalInput, setExternalInput] = useState('');
   const [staffQuery, setStaffQuery] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  // Close the staff dropdown when clicking anywhere outside it.
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) setPickerOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [pickerOpen]);
 
   const selectedRoom = rooms.find((r) => r.id === state.roomId) ?? null;
   const headcount = 1 + state.attendees.length; // organiser + attendees
@@ -1486,6 +1499,18 @@ function BookingModal({
 
   const toggleStaff = (email: string) =>
     attendeeSet.has(email.toLowerCase()) ? removeAttendee(email) : addAttendees([email]);
+
+  // "All staff": selects everyone, or clears all staff (keeping external guests) if all are in.
+  const pickedStaff = otherStaff.filter((m) => attendeeSet.has(m.email.toLowerCase())).length;
+  const allPicked = otherStaff.length > 0 && pickedStaff === otherStaff.length;
+  const toggleAllStaff = () => {
+    if (allPicked) {
+      const staffSet = new Set(otherStaff.map((m) => m.email.toLowerCase()));
+      setState((s) => ({ ...s, attendees: s.attendees.filter((a) => !staffSet.has(a.toLowerCase())) }));
+    } else {
+      addAttendees(otherStaff.map((m) => m.email));
+    }
+  };
 
   const addExternal = () => {
     const emails = parseAttendees(externalInput);
@@ -1563,7 +1588,16 @@ function BookingModal({
             Attendees (optional)
             {state.attendees.length > 0 && (
               <div className="chips">
-                {state.attendees.map((a) => {
+                {allPicked && (
+                  <span className="chip-token">
+                    All staff ({otherStaff.length})
+                    <button type="button" className="chip-x" aria-label="Remove all staff" onClick={toggleAllStaff}>
+                      ×
+                    </button>
+                  </span>
+                )}
+                {/* With everyone selected, one "All staff" chip replaces the individual staff chips. */}
+                {state.attendees.filter((a) => !(allPicked && staffName(a))).map((a) => {
                   const name = staffName(a);
                   const external = !name;
                   return (
@@ -1584,29 +1618,73 @@ function BookingModal({
               </div>
             )}
             {otherStaff.length > 0 && (
-              <div className="staff-pick">
-                <input
-                  type="text"
-                  value={staffQuery}
-                  placeholder="Search staff by name"
-                  onChange={(e) => setStaffQuery(e.target.value)}
-                />
-                <div className="staff-list">
-                  {shownStaff.map((m) => {
-                    const on = attendeeSet.has(m.email.toLowerCase());
-                    return (
-                      <label key={m.email} className={`staff-row${on ? ' on' : ''}`}>
-                        <input type="checkbox" checked={on} onChange={() => toggleStaff(m.email)} />
-                        <span className="avatar sm">{initials(m.name)}</span>
-                        <span className="staff-who">
-                          <span className="staff-name">{m.name}</span>
-                          <span className="staff-email">{m.email}</span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                  {shownStaff.length === 0 && <div className="staff-empty">No staff match “{staffQuery}”</div>}
-                </div>
+              <div className="staff-pick" ref={pickerRef}>
+                <button
+                  type="button"
+                  className={`staff-trigger${pickerOpen ? ' open' : ''}`}
+                  aria-expanded={pickerOpen}
+                  onClick={() => setPickerOpen((o) => !o)}
+                >
+                  <Users />
+                  <span className="staff-trigger-text">
+                    {allPicked
+                      ? 'All staff selected'
+                      : pickedStaff > 0
+                        ? `${pickedStaff} staff selected`
+                        : 'Select staff'}
+                  </span>
+                  <ChevronDown className="staff-chevron" />
+                </button>
+
+                {pickerOpen && (
+                  <div className="staff-menu">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={staffQuery}
+                      placeholder="Search staff by name"
+                      onChange={(e) => setStaffQuery(e.target.value)}
+                    />
+                    <div className="staff-list">
+                      {!q && (
+                        <label className={`staff-row all${allPicked ? ' on' : ''}`}>
+                          <input
+                            type="checkbox"
+                            checked={allPicked}
+                            ref={(el) => {
+                              if (el) el.indeterminate = pickedStaff > 0 && !allPicked;
+                            }}
+                            onChange={toggleAllStaff}
+                          />
+                          <span className="avatar sm all">
+                            <Users />
+                          </span>
+                          <span className="staff-who">
+                            <span className="staff-name">All staff</span>
+                            <span className="staff-email">{otherStaff.length} people</span>
+                          </span>
+                        </label>
+                      )}
+                      {shownStaff.map((m) => {
+                        const on = attendeeSet.has(m.email.toLowerCase());
+                        return (
+                          <label key={m.email} className={`staff-row${on ? ' on' : ''}`}>
+                            <input type="checkbox" checked={on} onChange={() => toggleStaff(m.email)} />
+                            <span className="avatar sm">{initials(m.name)}</span>
+                            <span className="staff-who">
+                              <span className="staff-name">{m.name}</span>
+                              <span className="staff-email">{m.email}</span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                      {shownStaff.length === 0 && <div className="staff-empty">No staff match “{staffQuery}”</div>}
+                    </div>
+                    <button type="button" className="btn btn-primary staff-done" onClick={() => setPickerOpen(false)}>
+                      Done
+                    </button>
+                  </div>
+                )}
               </div>
             )}
             <div className="attendee-external">
