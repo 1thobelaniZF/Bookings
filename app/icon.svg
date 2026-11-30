@@ -1,20 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#f37421"/>
-  <g fill="#ffffff">
-    <!-- backrest -->
-    <rect x="21" y="9" width="22" height="22" rx="6"/>
-    <!-- seat -->
-    <rect x="16" y="30" width="32" height="8" rx="4"/>
-    <!-- armrests -->
-    <rect x="11" y="24" width="5" height="12" rx="2.5"/>
-    <rect x="48" y="24" width="5" height="12" rx="2.5"/>
-    <!-- gas lift -->
-    <rect x="29.5" y="38" width="5" height="8" rx="1"/>
-    <!-- star base -->
-    <rect x="16" y="45" width="32" height="4" rx="2"/>
-    <!-- castors -->
-    <circle cx="18" cy="52" r="3.5"/>
-    <circle cx="32" cy="52" r="3.5"/>
-    <circle cx="46" cy="52" r="3.5"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7f8fa"/>
+      <stop offset="1" stop-color="#dfe2e7"/>
+    </linearGradient>
+  </defs>
+  <!-- envelope body and folds -->
+  <rect x="4" y="18" width="92" height="64" rx="6" fill="url(#paper)" stroke="#c3c8cf" stroke-width="2"/>
+  <path d="M6 20 L50 52 L94 20 M6 80 L40 50 M94 80 L60 50" fill="none" stroke="#c3c8cf" stroke-width="2" stroke-linejoin="round"/>
+  <!-- ZF where the emoji has its E -->
+  <text x="50" y="65" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="40" fill="#3b8cf5" stroke="#1f5fc4" stroke-width="1.5" paint-order="stroke" letter-spacing="-1">ZF</text>
 </svg>

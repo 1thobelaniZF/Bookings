@@ -11,7 +11,6 @@ import {
   Users,
   Pencil,
   Trash2,
-  LogOut,
   CalendarX,
   Check,
   AlertCircle,
@@ -86,6 +85,26 @@ function toLocalInput(d: Date): string {
 interface Identity {
   name: string;
   email: string;
+}
+
+// "Switch user": a person with swap arrows, drawn to match the lucide icon style.
+function SwitchUserIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="9" cy="7" r="4" />
+      <path d="M2 21v-2a4 4 0 0 1 4-4h5" />
+      <path d="M15 12h7m-2.5-2.5 2.5 2.5-2.5 2.5" />
+      <path d="M22 19h-7m2.5-2.5-2.5 2.5 2.5 2.5" />
+    </svg>
+  );
 }
 
 interface FormState {
@@ -455,21 +474,19 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
       icon: theme === 'dark' ? <Sun /> : <Moon />,
       run: toggleTheme,
     },
-    { id: 'signout', group: 'Settings', label: 'Switch user', icon: <LogOut />, run: onSignOut },
+    { id: 'signout', group: 'Settings', label: 'Switch user', icon: <SwitchUserIcon />, run: onSignOut },
   ];
 
   return (
     <>
-      <header className="app-header">
-        <h1>
-          <span className="app-title">Room Booking</span>
-        </h1>
+      <div className="topbar">
+        <div className="topbar-side" />
+        <button className="cmd-trigger" onClick={() => setCmdOpen(true)} aria-label="Open command bar">
+          <Search />
+          <span className="cmd-trigger-text">Search or jump to…</span>
+          <kbd>⌘K</kbd>
+        </button>
         <div className="identity">
-          <button className="cmd-trigger" onClick={() => setCmdOpen(true)} aria-label="Open command bar">
-            <Search />
-            <span className="cmd-trigger-text">Search or jump to…</span>
-            <kbd>⌘K</kbd>
-          </button>
           <button
             className="btn btn-ghost icon"
             onClick={toggleTheme}
@@ -482,12 +499,12 @@ function BookingApp({ identity, onSignOut }: { identity: Identity; onSignOut: ()
             {initials(identity.name)}
           </span>
           <strong>{identity.name}</strong>
-          <button className="btn btn-ghost" onClick={onSignOut}>
-            <LogOut />
-            Switch user
+          <button className="btn btn-ghost" onClick={onSignOut} title="Switch user">
+            <SwitchUserIcon />
+            <span className="btn-label">Switch user</span>
           </button>
         </div>
-      </header>
+      </div>
 
       <div className="container">
         <div className="toolbar">
